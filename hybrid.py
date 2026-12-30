@@ -17,15 +17,19 @@ def semantic_search(question, k=20):
     return [articles[i]["article"] for i in scores.argsort()[::-1][:k]]
 
 
-def hybrid_search(question, k=5):
+def fuse(keyword, meaning, w_bm25=0.1, rrf_k=60):
+    # Weighted Reciprocal Rank Fusion
+    fused = {}
+    for weight, ranking in ((w_bm25, keyword), (1.0, meaning)):
+        for rank, number in enumerate(ranking, start=1):
+            fused[number] = fused.get(number, 0) + weight / (rrf_k + rank)
+    return sorted(fused, key=fused.get, reverse=True)
+
+
+def hybrid_search(question, k=5, w_bm25=0.1, rrf_k=60):
     keyword = [a["article"] for a, _ in search(question, k=20)]
     meaning = semantic_search(question)
-    # Reciprocal Rank Fusion: المادة اللي ترتيبها عالي في الطريقتين تطلع فوق
-    fused = {}
-    for ranking in (keyword, meaning):
-        for rank, number in enumerate(ranking):
-            fused[number] = fused.get(number, 0) + 1 / (60 + rank + 1)
-    return sorted(fused, key=fused.get, reverse=True)[:k]
+    return fuse(keyword, meaning, w_bm25, rrf_k)[:k]
 
 
 if __name__ == "__main__":
